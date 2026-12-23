@@ -1,0 +1,30 @@
+# Grabador
+
+Graba tus partidas en Windows gastando muy poco. Solo graba: ni directos, ni cámara.
+
+## Descargar
+
+1. Baja **Instalar-Grabador.exe** de la [última versión](https://github.com/ALetsee/grabador/releases/latest).
+2. Ábrelo y pulsa **Sí**. No pide permisos de administrador.
+3. Windows puede avisar de "editor desconocido", porque el programa no está firmado con un certificado de pago. Pulsa **Más información** y **Ejecutar de todas formas**.
+
+Cuando haya una versión nueva, el Grabador te lo dirá al abrirlo.
+
+## Qué hace
+
+- Hasta 1080p a 120 FPS, en 1080p, 900p, 720p o 480p.
+- Graba solo el juego: con Alt+Tab se pausa y no sale tu escritorio.
+- Escenas, sonido del PC y micrófono con su volumen.
+- Si se cierra de golpe, intenta recuperar el vídeo al volver a abrirlo.
+- No se mete en el juego.
+
+Atajos: **Ctrl+Alt+R** graba o detiene, **Ctrl+Alt+P** pausa.
+
+## Qué necesita
+
+- Windows 10 u 11.
+- Una tarjeta gráfica que comprima vídeo. Probado solo con Windows 10 y una NVIDIA RTX 3060; con AMD o Intel puede que no funcione.
+
+## Internet
+
+Al abrirse mira en esta página si hay una versión nueva. No envía nada más, y se puede apagar en Ajustes.
