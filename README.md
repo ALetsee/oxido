@@ -1,4 +1,4 @@
-# Grabador
+# Oxido
 
 Graba tus partidas en Windows gastando muy poco. Solo graba: ni directos, ni cámara.
 
@@ -8,13 +8,15 @@ Graba tus partidas en Windows gastando muy poco. Solo graba: ni directos, ni cá
 2. Ábrelo y pulsa **Sí**. No pide permisos de administrador.
 3. Windows puede avisar de "editor desconocido", porque el programa no está firmado con un certificado de pago. Pulsa **Más información** y **Ejecutar de todas formas**.
 
-Cuando haya una versión nueva, el Grabador te lo dirá al abrirlo.
+Cuando haya una versión nueva, Oxido te lo dirá al abrirlo. Hasta la 0.5.0 se llamaba Grabador; al actualizar cambia solo.
 
 ## Qué hace
 
 - Hasta 1080p a 120 FPS, en 1080p, 900p, 720p o 480p.
 - Graba solo el juego: con Alt+Tab se pausa y no sale tu escritorio.
-- Escenas, sonido del PC y micrófono con su volumen.
+- Escenas para el juego o la pantalla entera.
+- Sonido del PC y micrófono por separado, cada uno con su volumen y su dispositivo.
+- Cierra bien el vídeo si el disco se llena.
 - Si se cierra de golpe, intenta recuperar el vídeo al volver a abrirlo.
 - No se mete en el juego.
 
