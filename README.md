@@ -4,11 +4,11 @@ Graba tus partidas en Windows gastando muy poco. Solo graba: ni directos, ni cá
 
 ## Descargar
 
-1. Baja **Instalar-Grabador.exe** de la [última versión](https://github.com/ALetsee/grabador/releases/latest).
+1. Baja **Instalar-Oxido.exe** de la [última versión](https://github.com/ALetsee/oxido/releases/latest).
 2. Ábrelo y pulsa **Sí**. No pide permisos de administrador.
 3. Windows puede avisar de "editor desconocido", porque el programa no está firmado con un certificado de pago. Pulsa **Más información** y **Ejecutar de todas formas**.
 
-Cuando haya una versión nueva, Oxido te lo dirá al abrirlo. Hasta la 0.5.0 se llamaba Grabador; al actualizar cambia solo.
+Cuando haya una versión nueva, Oxido te lo dirá al abrirlo. Si tienes una copia de cuando se llamaba Grabador, se actualiza sola.
 
 ## Qué hace
 
