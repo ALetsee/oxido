@@ -18,7 +18,7 @@ OBS hace mucho más: directos, cámara, complementos. Con ajustes de compresión
 2. Ábrelo y pulsa **Sí**. No pide permisos de administrador.
 3. Windows puede avisar de "editor desconocido", porque el programa no está firmado con un certificado de pago. Pulsa **Más información** y **Ejecutar de todas formas**.
 
-Cuando haya una versión nueva, Oxido te lo dirá al abrirlo. Si tienes una copia de cuando se llamaba Grabador, se actualiza sola.
+Cuando haya una versión nueva, Oxido te lo dirá al abrirlo. Si tienes una copia de cuando se llamaba Grabador, baja **Instalar-Oxido.exe** una vez; desde ahí se actualiza igual.
 
 ## Qué hace
 
