@@ -15,9 +15,10 @@ Cuando haya una versión nueva, Oxido te lo dirá al abrirlo. Si tienes una copi
 ## Qué hace
 
 - Hasta 1080p a 120 FPS, en 1080p, 900p, 720p o 480p.
-- Graba solo el juego: con Alt+Tab se pausa y no sale tu escritorio.
+- Graba solo el juego: con Alt+Tab la imagen se pone en negro, el sonido sigue y no sale tu escritorio.
 - Escenas para el juego o la pantalla entera.
 - Sonido del PC y micrófono por separado, cada uno con su volumen y su dispositivo.
+- **Aislar audio**: el sonido de un solo programa en su propio canal, para grabar solo el juego si quieres.
 - Cierra bien el vídeo si el disco se llena.
 - Si se cierra de golpe, intenta recuperar el vídeo al volver a abrirlo.
 - No se mete en el juego.
