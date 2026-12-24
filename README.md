@@ -1,5 +1,7 @@
 # Oxido
 
+**Hecho en Rust** 🦀: un solo archivo de menos de 1 MB.
+
 Graba tus partidas en Windows gastando muy poco. Solo graba: ni directos, ni cámara.
 
 ![Ventana de Oxido con las escenas, las fuentes, el mezclador de audio y los controles](ventana.png)
