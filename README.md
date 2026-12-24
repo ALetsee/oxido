@@ -6,6 +6,12 @@ Graba tus partidas en Windows gastando muy poco. Solo graba: ni directos, ni cá
 
 ![Ventana de Oxido con las escenas, las fuentes, el mezclador de audio y los controles](ventana.png)
 
+## Cuánto gasta
+
+![Grabando a 1080p y 120 FPS: Oxido usa el 9 % de un núcleo, 62 MB de memoria, el 26 % del compresor de vídeo y 0,8 MB de disco; OBS, el 25 %, 309 MB, el 59 % y 588 MB](consumo.png)
+
+OBS hace mucho más: directos, cámara, complementos. Con ajustes de compresión más ligeros también gastaría algo menos.
+
 ## Descargar
 
 1. Baja **Instalar-Oxido.exe** de la [última versión](https://github.com/ALetsee/oxido/releases/latest).
