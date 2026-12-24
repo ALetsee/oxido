@@ -2,6 +2,8 @@
 
 Graba tus partidas en Windows gastando muy poco. Solo graba: ni directos, ni cámara.
 
+![Ventana de Oxido con las escenas, las fuentes, el mezclador de audio y los controles](ventana.png)
+
 ## Descargar
 
 1. Baja **Instalar-Oxido.exe** de la [última versión](https://github.com/ALetsee/oxido/releases/latest).
