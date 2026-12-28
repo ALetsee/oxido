@@ -1,0 +1,5 @@
+# Estos se comparan byte a byte: que Git no les cambie los saltos de línea.
+* text=auto
+*.txt -text
+*.bin binary
+*.ico binary

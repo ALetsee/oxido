@@ -42,3 +42,27 @@ Atajos: **Ctrl+Alt+R** graba o detiene, **Ctrl+Alt+P** pausa.
 ## Internet
 
 Al abrirse mira en esta página si hay una versión nueva. No envía nada más, y se puede apagar en Ajustes.
+
+## Compilar
+
+Con [Rust](https://rustup.rs) instalado:
+
+```powershell
+cargo build --release
+```
+
+El programa queda en `target\release\oxido.exe`. Las pruebas se pasan con `cargo test --bins`.
+
+## Archivos
+
+| Archivo | Para qué |
+|---|---|
+| `src/main.rs`, `src/ui.rs` | Ventana y controles |
+| `src/video.rs`, `src/gpu/` | Captura y compresión con la tarjeta gráfica |
+| `src/audio.rs`, `src/remiendo.rs` | Sonido del PC, del micrófono y de un solo programa |
+| `src/timeline.rs`, `src/mp4.rs` | Tiempos de la grabación y archivo MP4 |
+| `src/gate.rs` | Cuándo se ve el juego y cuándo va en negro |
+| `src/config.rs` | Ajustes y escenas |
+| `src/instalar.rs`, `src/actualizar.rs` | Instalador y actualizaciones |
+| `firmar.ps1` | Firma cada versión; la clave privada no está aquí |
+| `examples/` | Pruebas y empaquetador del icono |

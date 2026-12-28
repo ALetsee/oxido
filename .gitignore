@@ -1,0 +1,5 @@
+/target
+/publicar
+*.exe
+*.key
+ajustes.ini
