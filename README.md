@@ -27,6 +27,7 @@ Cuando haya una versión nueva, Oxido te lo dirá al abrirlo. Si tienes una copi
 - Escenas para el juego o la pantalla entera.
 - Sonido del PC y micrófono por separado, cada uno con su volumen y su dispositivo.
 - **Aislar audio**: el sonido de un solo programa en su propio canal, para grabar solo el juego si quieres.
+- **2do plano**: si le das a la X mientras graba, puedes ocultarlo junto al reloj y sigue grabando.
 - Cierra bien el vídeo si el disco se llena.
 - Si se cierra de golpe, intenta recuperar el vídeo al volver a abrirlo.
 - No se mete en el juego.
