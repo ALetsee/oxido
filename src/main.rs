@@ -59,6 +59,16 @@ const STATUS_H: f32 = 28.0;
 /// Reloj, disco, CPU y FPS: lo que cambia cada segundo en la barra de estado.
 const FIGURES_W: f32 = 476.0;
 const GAP: f32 = 4.0;
+/// Franja de arriba cuando hay una versión nueva.
+const BANNER_H: f32 = 40.0;
+/// Icono de junto al reloj que solo está mientras se enseña el aviso de versión nueva.
+const NOTE_ID: u32 = 2;
+/// Temporizador que vuelve a buscar actualizaciones con el programa abierto.
+const TIMER_UPDATES: usize = 3;
+const EVERY: u32 = 6 * 3600 * 1000;
+/// Lo que manda Windows al icono cuando se pulsa su aviso o este se va solo.
+const NIN_BALLOONTIMEOUT: u32 = WM_USER + 4;
+const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
 
 /// Lo que cuenta el hilo de las actualizaciones.
 enum News {
@@ -72,7 +82,9 @@ enum News {
 enum Update {
     None,
     Found(actualizar::New),
-    Loading,
+    Loading(String),
+    /// Ya instalada mientras se grababa: se verá al volver a abrir. No se busca más.
+    Done(String),
 }
 
 struct Job {
@@ -332,7 +344,14 @@ unsafe fn gui() -> Result<()> {
     std::panic::set_hook(Box::new(move |e| {
         let _ = std::fs::write(&log, format!("{} {e}\n", env!("CARGO_PKG_VERSION")));
     }));
-    let cfg = Config::load(&ini, default_folder());
+    // Ajustes de antes y de una versión más vieja (o de una anterior a la 0.10, que no lo apuntaba):
+    // se acaba de actualizar, con el botón o con el instalador.
+    let had = ini.exists();
+    let mut cfg = Config::load(&ini, default_folder());
+    let now = env!("CARGO_PKG_VERSION");
+    let updated = had && (cfg.last.is_empty() || actualizar::newer(now, &cfg.last));
+    let seen = cfg.last != now;
+    cfg.last = now.into();
     let dpi = GetDpiForSystem();
     let fonts = Fonts::new(dpi);
     APP.with(|a| {
@@ -419,12 +438,20 @@ unsafe fn gui() -> Result<()> {
     scene_keys();
     show_scene();
     let recovered = recover();
-    if let Some(m) = recovered {
-        say(&m);
-    } else if taken.is_empty() {
-        say("Listo");
-    } else {
-        say(&format!("Otro programa usa {} (¿OBS Lite?). Ciérralo y vuelve a abrir Oxido.", taken.join(" y ")));
+    let first = match recovered {
+        Some(m) => Some(m),
+        None if taken.is_empty() => None,
+        None => Some(format!("Otro programa usa {} (¿OBS Lite?). Ciérralo y vuelve a abrir Oxido.", taken.join(" y "))),
+    };
+    // Lo de haberse actualizado se dice una vez: queda apuntada la versión.
+    match (updated, first) {
+        (true, Some(m)) => say(&format!("Actualizado a la {now}. {m}")),
+        (true, None) => say(&format!("Actualizado a la {now}")),
+        (false, Some(m)) => say(&m),
+        (false, None) => say("Listo"),
+    }
+    if seen {
+        save();
     }
     // Las pruebas de cierre la dejan sin mostrar para no molestar.
     if std::env::var_os("OXIDO_OCULTA").is_none() {
@@ -434,6 +461,8 @@ unsafe fn gui() -> Result<()> {
     if with(|a| a.cfg.updates) {
         look_for_update(false);
     }
+    // Y luego cada 6 horas, si sigue abierto; el interruptor se mira cada vez.
+    SetTimer(hwnd, TIMER_UPDATES, EVERY, None);
     tick();
     let mut m = MSG::default();
     while GetMessageW(&mut m, None, 0, 0).as_bool() {
@@ -457,18 +486,77 @@ unsafe fn news(f: impl FnOnce() -> News + Send + 'static) {
     });
 }
 
+/// Nunca mientras se graba ni mientras se instala una. Con una ya encontrada se sigue mirando, por
+/// si sale otra más nueva.
 unsafe fn look_for_update(asked: bool) {
-    if actualizar::enabled() && with(|a| a.job.is_none() && a.update == Update::None) {
+    if actualizar::enabled() && with(|a| a.job.is_none() && matches!(a.update, Update::None | Update::Found(_))) {
         news(move || News::Checked(actualizar::check(), asked));
     }
 }
 
+/// Aviso de Windows de que hay versión nueva, con un icono junto al reloj que se quita al pulsarlo
+/// o cuando el aviso se va. Pulsarlo abre Oxido.
+unsafe fn notify(version: &str) -> bool {
+    let main = with(|a| a.main);
+    let mut d = NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: main,
+        uID: NOTE_ID,
+        uFlags: NIF_MESSAGE | NIF_TIP | NIF_INFO,
+        uCallbackMessage: WM_TRAY,
+        dwInfoFlags: NIIF_INFO | NIIF_RESPECT_QUIET_TIME,
+        ..Default::default()
+    };
+    let put = |to: &mut [u16], s: &str| {
+        let n = to.len() - 1;
+        for (t, c) in to[..n].iter_mut().zip(s.encode_utf16()) {
+            *t = c;
+        }
+    };
+    put(&mut d.szTip, &format!("Oxido {version} disponible"));
+    put(&mut d.szInfoTitle, &format!("Oxido {version} disponible"));
+    put(&mut d.szInfo, "Haz clic para abrir Oxido y actualizar.");
+    let inst = GetModuleHandleW(None).unwrap_or_default();
+    let (w, h) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+    if let Ok(i) = LoadImageW(inst, PCWSTR(1 as _), IMAGE_ICON, w, h, LR_DEFAULTCOLOR) {
+        d.uFlags |= NIF_ICON;
+        d.hIcon = HICON(i.0);
+    }
+    // Si quedó uno de antes, se cambia en vez de poner otro.
+    let ok = Shell_NotifyIconW(NIM_MODIFY, &d).as_bool() || Shell_NotifyIconW(NIM_ADD, &d).as_bool();
+    if !d.hIcon.is_invalid() {
+        let _ = DestroyIcon(d.hIcon);
+    }
+    ok
+}
+
+unsafe fn drop_note() {
+    let d = NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: with(|a| a.main),
+        uID: NOTE_ID,
+        ..Default::default()
+    };
+    let _ = Shell_NotifyIconW(NIM_DELETE, &d);
+}
+
 unsafe fn on_news(n: News) {
     match n {
+        // Si mientras buscaba se pulsó «Actualizar», eso sigue.
+        News::Checked(Ok(Some(_)), _) if with(|a| matches!(a.update, Update::Loading(_) | Update::Done(_))) => {}
         News::Checked(Ok(Some(v)), _) => {
-            with(|a| a.checked = format!("Hay una nueva: {}", v.version));
-            with(|a| a.update = Update::Found(v));
-            redraw();
+            let version = v.version.clone();
+            with(|a| {
+                a.checked = format!("Hay una nueva: {version}");
+                a.update = Update::Found(v);
+            });
+            place_view();
+            // Una sola vez por versión, y nunca en mitad de una grabación: ya se avisará la
+            // próxima vez que busque.
+            if with(|a| a.cfg.notified != version && a.job.is_none()) && notify(&version) {
+                with(|a| a.cfg.notified = version);
+                save();
+            }
         }
         News::Checked(Ok(None), true) => {
             with(|a| a.checked = "Ya tienes la última".into());
@@ -482,12 +570,17 @@ unsafe fn on_news(n: News) {
         News::Checked(_, false) => {}
         News::Applied(Err(e)) => {
             with(|a| a.update = Update::None);
+            place_view();
             say(&format!("No se pudo actualizar: {}", e.message().trim()));
         }
         News::Applied(Ok(())) => {
-            with(|a| a.update = Update::None);
             // Si mientras tanto empezó a grabar, no se le corta.
             if with(|a| a.job.is_some() || a.closing) {
+                with(|a| {
+                    if let Update::Loading(v) = &a.update {
+                        a.update = Update::Done(v.clone());
+                    }
+                });
                 say("Actualizado. Verás la versión nueva la próxima vez que abras Oxido.");
                 return;
             }
@@ -968,11 +1061,16 @@ fn clock(ms: u64) -> String {
 }
 
 /// Rectángulo 16:9 de la vista previa dentro de la ventana, en medidas lógicas.
-fn view_rect(w: f32, h: f32) -> R {
-    let (aw, ah) = (w - GAP * 2.0, h - TOP - BAR_H - DOCK_H - STATUS_H - GAP * 2.0);
+fn view_rect(w: f32, h: f32, top: f32) -> R {
+    let (aw, ah) = (w - GAP * 2.0, h - top - BAR_H - DOCK_H - STATUS_H - GAP * 2.0);
     let vw = aw.min(ah * 16.0 / 9.0).max(16.0);
     let vh = vw * 9.0 / 16.0;
-    R((w - vw) / 2.0, TOP + (ah - vh) / 2.0, vw, vh)
+    R((w - vw) / 2.0, top + (ah - vh) / 2.0, vw, vh)
+}
+
+/// Donde empieza la vista previa: más abajo si está la franja de la versión nueva.
+fn stage_top() -> f32 {
+    if with(|a| a.update == Update::None) { TOP } else { TOP + BANNER_H + GAP }
 }
 
 unsafe fn logical_size(hwnd: HWND, f: &Fonts) -> (f32, f32) {
@@ -984,7 +1082,7 @@ unsafe fn logical_size(hwnd: HWND, f: &Fonts) -> (f32, f32) {
 unsafe fn place_view() {
     let (main, view, f) = with(|a| (a.main, a.view, a.fonts));
     let (w, h) = logical_size(main, &f);
-    let v = view_rect(w, h);
+    let v = view_rect(w, h, stage_top());
     let _ = MoveWindow(view, f.px(v.0), f.px(v.1), f.px(v.2), f.px(v.3), true);
     with(|a| a.live.dirty.store(true, Relaxed));
     reflect(on_screen(main));
@@ -1083,13 +1181,37 @@ fn draw_main(p: &mut Painter, w: f32, h: f32) {
     let (paused, saving, active) = (live.paused.load(Relaxed), live.stop.load(Relaxed), live.active.load(Relaxed));
 
     p.fill(R(0.0, 0.0, w + 1.0, h + 1.0), ui::BG);
-    p.fill(R(GAP, TOP, w - GAP * 2.0, h - TOP - BAR_H - DOCK_H - STATUS_H - GAP * 2.0), ui::STAGE);
+    let top = stage_top();
+    p.fill(R(GAP, top, w - GAP * 2.0, h - top - BAR_H - DOCK_H - STATUS_H - GAP * 2.0), ui::STAGE);
 
-    let update = match with(|a| a.update.clone()) {
-        Update::Found(n) => Some((format!("Actualizar a la {}", n.version), true)),
-        Update::Loading => Some(("Actualizando…".to_string(), false)),
-        Update::None => None,
-    };
+    // Versión nueva: franja a lo ancho, encima de la vista previa.
+    let update = with(|a| a.update.clone());
+    if update != Update::None {
+        let r = R(GAP, TOP, w - GAP * 2.0, BANNER_H);
+        p.fill(r, ui::DOCK);
+        p.fill(R(r.0, r.1, 3.0, r.3), ui::ACCENT);
+        let (title, notes, button, on) = match &update {
+            Update::Found(n) => (
+                format!("Oxido {} disponible", n.version),
+                if busy { "Podrás actualizar cuando termines de grabar.".to_string() } else { n.notes.clone() },
+                format!("Actualizar a la {}", n.version),
+                !busy,
+            ),
+            Update::Done(v) => (
+                format!("Oxido {v} instalado"),
+                "Lo verás la próxima vez que abras Oxido.".to_string(),
+                "Instalado".to_string(),
+                false,
+            ),
+            _ => ("Actualizando Oxido…".to_string(), "Se volverá a abrir solo.".to_string(), "Actualizando…".to_string(), false),
+        };
+        let bw = p.width(&button, p.fonts.bold) + 60.0;
+        let tw = p.width(&title, p.fonts.bold) + 8.0;
+        p.text(R(r.0 + 16.0, r.1, tw, r.3), &title, p.fonts.bold, ui::TEXT, DT_LEFT);
+        let nx = r.0 + 16.0 + tw + 10.0;
+        p.text(R(nx, r.1, (r.0 + r.2 - bw - 16.0 - nx).max(0.0), r.3), &notes, p.fonts.normal, ui::DIM, DT_LEFT);
+        p.button(R(r.0 + r.2 - bw - 6.0, r.1 + 5.0, bw, r.3 - 10.0), Some(glyph::DOWN), &button, Act::Update, on, Skin::On);
+    }
     // Barra de la fuente elegida y de la calidad, bajo la vista previa.
     let list = sources(&s);
     let sel = sel.min(list.len().saturating_sub(1));
@@ -1118,10 +1240,7 @@ fn draw_main(p: &mut Painter, w: f32, h: f32) {
         p.combo(R(x, by, cw, bh), &text, act, !busy);
         x -= 6.0;
     }
-    match update {
-        Some((t, on)) => p.button(R(x - 154.0, by, 150.0, bh), None, &t, Act::Update, on && !busy, Skin::On),
-        None => p.text(R(x - 150.0, y, 142.0, BAR_H), "Calidad del vídeo", p.fonts.normal, ui::DIM, DT_RIGHT),
-    }
+    p.text(R(x - 150.0, y, 142.0, BAR_H), "Calidad del vídeo", p.fonts.normal, ui::DIM, DT_RIGHT);
 
     let y = h - STATUS_H - DOCK_H;
     let total = w - GAP * 6.0;
@@ -1828,7 +1947,8 @@ unsafe fn act(what: Act) {
         }
         Act::Update => {
             if let Update::Found(n) = with(|a| a.update.clone()) {
-                with(|a| a.update = Update::Loading);
+                with(|a| a.update = Update::Loading(n.version.clone()));
+                drop_note();
                 news(move || News::Applied(actualizar::apply(&n, instalar::me())));
             }
         }
@@ -2259,6 +2379,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
             WM_TIMER if wp.0 == 2 => step_fade(),
+            WM_TIMER if wp.0 == TIMER_UPDATES => {
+                if with(|a| a.cfg.updates) {
+                    look_for_update(false);
+                }
+            }
             WM_TIMER => tick(),
             WM_MOVE => end_fade(),
             WM_DONE => done(),
@@ -2268,6 +2393,15 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             WM_SYSCOMMAND if which == 0 && wp.0 as u32 & 0xFFF0 == SC_CLOSE && with(|a| a.job.is_some() && !a.closing) => {
                 ask_close(None)
             }
+            // El aviso de versión nueva: pulsarlo, o su icono, abre Oxido.
+            WM_TRAY if wp.0 as u32 == NOTE_ID => match lp.0 as u32 {
+                NIN_BALLOONUSERCLICK | WM_LBUTTONUP | WM_RBUTTONUP => {
+                    drop_note();
+                    from_tray();
+                }
+                NIN_BALLOONTIMEOUT => drop_note(),
+                _ => {}
+            },
             WM_TRAY => match lp.0 as u32 {
                 WM_LBUTTONUP => from_tray(),
                 WM_RBUTTONUP => tray_menu(),
@@ -2319,6 +2453,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 if with(|a| std::mem::take(&mut a.tray)) {
                     tray_icon(NIM_DELETE);
                 }
+                drop_note();
                 PostQuitMessage(0);
             }
             _ => return DefWindowProcW(hwnd, msg, wp, lp),

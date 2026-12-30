@@ -19,6 +19,9 @@ const TEST: Option<&str> = option_env!("OXIDO_SERVIDOR_PRUEBA");
 pub struct New {
     pub version: String,
     hash: [u8; 32],
+    /// Resumen de una línea de `novedades.txt`; vacío si la versión no lo trae. No va firmado: solo
+    /// se enseña, nunca decide nada.
+    pub notes: String,
 }
 
 fn fail(msg: &str) -> Error {
@@ -149,12 +152,35 @@ fn read(text: &str, now: &str, key: &[u8]) -> Result<Option<New>> {
         return Ok(None);
     }
     let hash = hex(hash).and_then(|h| h.try_into().ok()).ok_or_else(bad)?;
-    Ok(Some(New { version: version.into(), hash }))
+    Ok(Some(New { version: version.into(), hash, notes: String::new() }))
+}
+
+/// Si la versión `a` es más nueva que `b`. Lo que no se entienda no es más nuevo.
+pub fn newer(a: &str, b: &str) -> bool {
+    matches!((numbers(a), numbers(b)), (Some(a), Some(b)) if a > b)
+}
+
+/// La primera línea con texto, sin caracteres raros y corta: cabe en la franja de la ventana.
+fn summary(text: &str) -> String {
+    let line = text.trim_start_matches('\u{feff}').lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    let clean: String = line.chars().filter(|c| !c.is_control()).collect();
+    if clean.chars().count() > 120 {
+        clean.chars().take(119).collect::<String>().trim_end().to_string() + "…"
+    } else {
+        clean
+    }
 }
 
 pub fn check() -> Result<Option<New>> {
     let text = get(&url("latest/download/version.txt"), 4096)?;
-    read(&String::from_utf8_lossy(&text), env!("CARGO_PKG_VERSION"), &hex(KEY).unwrap_or_default())
+    let mut new = read(&String::from_utf8_lossy(&text), env!("CARGO_PKG_VERSION"), &hex(KEY).unwrap_or_default())?;
+    // Opcional: si no está o falla, el aviso sale igual.
+    if let Some(n) = new.as_mut() {
+        if let Ok(t) = get(&url(&format!("download/v{}/novedades.txt", n.version)), 4096) {
+            n.notes = summary(&String::from_utf8_lossy(&t));
+        }
+    }
+    Ok(new)
 }
 
 /// Descarga la versión nueva, comprueba que es la firmada y la pone en lugar de `exe`.
@@ -194,5 +220,19 @@ mod tests {
         assert_eq!(numbers("1.2"), None);
         assert_eq!(numbers("1.2.3.4"), None);
         assert_eq!(numbers("v1.2.3"), None);
+        assert!(newer("0.10.0", "0.9.1"));
+        assert!(!newer("0.9.1", "0.9.1"));
+        assert!(!newer("0.9.1", "0.10.0"));
+        assert!(!newer("0.10.0", ""));
+    }
+
+    #[test]
+    fn resumen() {
+        assert_eq!(summary("\u{feff}\n  Avisos nuevos\r\nSegunda línea\n"), "Avisos nuevos");
+        assert_eq!(summary("a\u{7}b"), "ab");
+        assert_eq!(summary(""), "");
+        let long = summary(&"x".repeat(300));
+        assert_eq!(long.chars().count(), 120);
+        assert!(long.ends_with('…'));
     }
 }

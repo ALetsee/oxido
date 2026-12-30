@@ -1,6 +1,6 @@
 [package]
 name = "oxido"
-version = "0.9.1"
+version = "0.10.0"
 edition = "2021"
 
 # Lo pide la macro «implement» de la biblioteca de abajo; ya formaba parte de ella.

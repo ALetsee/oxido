@@ -67,6 +67,10 @@ pub struct Config {
     /// Fundido al cambiar de escena; si no, corte.
     pub fade: bool,
     pub fade_ms: u32,
+    /// Última versión nueva de la que se avisó con una notificación: no se repite.
+    pub notified: String,
+    /// Versión que se abrió la última vez; si es más vieja, se acaba de actualizar.
+    pub last: String,
 }
 
 impl Config {
@@ -84,6 +88,8 @@ impl Config {
             preview: true,
             fade: true,
             fade_ms: 300,
+            notified: String::new(),
+            last: String::new(),
         }
     }
 
@@ -116,6 +122,7 @@ impl Config {
             self.fps, self.quality, self.height, self.folder.display(), self.sounds as u8, self.updates as u8, self.preview as u8,
             self.fade as u8, self.fade_ms, self.current
         );
+        s += &format!("version={}\navisada={}\n", self.last, self.notified);
         let channel = |i: usize, c: &Channel| {
             let n = ["pc", "micro"][i];
             format!("volumen_{n}={}\nsilencio_{n}={}\n{n}_id={}\n", c.vol, c.mute as u8, c.id)
@@ -193,6 +200,8 @@ impl Config {
                 ("fundido", None) => c.fade = on,
                 ("fundido_ms", None) => c.fade_ms = num.unwrap_or(300).clamp(50, 5000),
                 ("actual", None) => c.current = num.unwrap_or(0) as usize,
+                ("version", None) => c.last = v.into(),
+                ("avisada", None) => c.notified = v.into(),
                 ("nombre", Some(s)) if !v.is_empty() => s.name = v.into(),
                 ("imagen", Some(s)) => s.video = on,
                 ("imagen_oculta", Some(s)) => s.hidden = on,
@@ -261,6 +270,7 @@ mod tests {
         c.preview = false;
         (c.fade, c.fade_ms) = (false, 1000);
         s.hidden = true;
+        (c.last, c.notified) = ("0.10.0".into(), "0.10.1".into());
         c.scenes.push(s);
         c.current = 1;
         assert_eq!(Config::parse(&c.to_text(), "X".into()), c);
